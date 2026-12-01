@@ -48,6 +48,7 @@ export default function App() {
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<string>('idle');
   const [audioDevices, setAudioDevices] = useState<AudioDevice[]>([]);
+  const [audioDevicesError, setAudioDevicesError] = useState('');
   const [audioHosts, setAudioHosts] = useState<AudioHost[]>([]);
   const chatRef = useRef<HTMLDivElement>(null);
 
@@ -104,9 +105,14 @@ export default function App() {
     // Загружаем устройства для выбранного хоста
     const reloadDevices = () => {
       const host = prefs.audioHost.toLowerCase();
-      invoke('list_audio_devices', { audioHostName: host }).then((devices: AudioDevice[]) => {
+      setAudioDevicesError('');
+      invoke<AudioDevice[]>('list_audio_devices', { audioHostName: host }).then((devices) => {
         setAudioDevices(devices);
-      }).catch(() => {});
+        setAudioDevicesError(devices.length ? '' : 'Система не обнаружила доступных микрофонов. Проверь подключение и разрешения.');
+      }).catch((error) => {
+        setAudioDevices([]);
+        setAudioDevicesError(`Не удалось получить список микрофонов: ${String(error)}`);
+      });
     };
     reloadDevices();
   }, [prefs.audioHost]);
@@ -376,7 +382,7 @@ export default function App() {
 
       <SettingsGroup title="Голос и активация" icon={<AudioWaveform size={15}/> }>
         <SettingRow title="Аудиосервер" description="Драйвер захвата звука"><select className="field select-field" value={prefs.audioHost} onChange={e => update('audioHost', e.target.value)}>{audioHosts.map(h => <option key={h.name} value={h.name} disabled={!h.available}>{h.name}{h.available ? '' : ' (недоступен)'}</option>)}</select></SettingRow>
-        <SettingRow title="Устройство ввода" description="Микрофон для распознавания"><select className="field select-field" value={prefs.microphone} onChange={e => update('microphone', e.target.value)}>{audioDevices.map(d => <option key={d.name} value={d.name}>{d.name}{d.is_default ? ' (по умолчанию)' : ''}</option>)}</select></SettingRow>
+        <SettingRow title="Устройство ввода" description="Выбери микрофон, который Лекса будет использовать"><div className="audio-device-control"><select className="field select-field" value={prefs.microphone} onChange={e => update('microphone', e.target.value)}><option value="Системное устройство по умолчанию">Системное устройство по умолчанию</option>{prefs.microphone !== "Системное устройство по умолчанию" && !audioDevices.some(d => d.name === prefs.microphone) && <option value={prefs.microphone}>{prefs.microphone} (не найдено)</option>}{audioDevices.map((d, index) => <option key={`${d.name}-${index}`} value={d.name}>{d.name}{d.is_default ? ' (по умолчанию)' : ''}</option>)}</select><button type="button" className="field" onClick={() => { setAudioDevicesError(''); invoke<AudioDevice[]>('list_audio_devices', { audioHostName: prefs.audioHost.toLowerCase() }).then(devices => { setAudioDevices(devices); setAudioDevicesError(devices.length ? '' : 'Микрофоны не найдены'); }).catch(error => setAudioDevicesError(String(error))); }}>Обновить</button>{audioDevicesError && <small className="audio-device-error">{audioDevicesError}</small>}</div></SettingRow>
         <SettingRow title="Активационная фраза" description="Как позвать Лексу"><input className="field" value={prefs.wakePhrase} onChange={e => update('wakePhrase', e.target.value)} /></SettingRow>
         <SettingRow title="Режим прослушивания" description="Ожидать активационную фразу"><Toggle checked={prefs.startListening} onChange={v => update('startListening', v)}/></SettingRow>
         <SettingRow title="Режим push-to-talk" description="Удерживать клавишу для речи"><Toggle checked={prefs.pushToTalk} onChange={v => update('pushToTalk', v)}/></SettingRow>
