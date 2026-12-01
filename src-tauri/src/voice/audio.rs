@@ -11,6 +11,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
 };
+use cpal::Sample;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioHost {
