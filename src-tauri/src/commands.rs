@@ -435,25 +435,21 @@ pub async fn list_audio_devices(
         .map(|d| d.name().ok())
         .unwrap_or(None);
 
-    // Перебираем все устройства ввода
-    if let Ok(input_devices) = host.input_devices() {
-        for device in input_devices {
-            if let Ok(name) = device.name() {
-                let is_default = default_name.as_deref() == Some(name.as_str());
-                devices.push(AudioDeviceInfo {
-                    name,
-                    is_default,
-                });
-            }
-        }
-    }
+    // Перебираем реальные устройства ввода. Не подставляем фиктивное имя
+    // "default": AudioCapture ищет выбранное имя среди CPAL-устройств, и
+    // фиктивная запись приводила к ошибке "Устройство ввода не найдено".
+    let input_devices = host
+        .input_devices()
+        .map_err(|error| format!("Не удалось перечислить микрофоны: {error}"))?;
 
-    // Если ничего не нашли — возвращаем "default"
-    if devices.is_empty() {
-        devices.push(AudioDeviceInfo {
-            name: "default".to_string(),
-            is_default: true,
-        });
+    for device in input_devices {
+        if let Ok(name) = device.name() {
+            let is_default = default_name.as_deref() == Some(name.as_str());
+            devices.push(AudioDeviceInfo {
+                name,
+                is_default,
+            });
+        }
     }
 
     Ok(devices)
